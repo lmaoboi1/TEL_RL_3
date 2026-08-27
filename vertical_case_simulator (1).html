@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>iPhone Case Simulator - Dark Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Inter:wght@400;600;800&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #020617; /* Slate 950 */
+            color: #f8fafc;
+            overflow: hidden;
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(30, 58, 138, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 85% 30%, rgba(147, 51, 234, 0.15) 0%, transparent 50%);
+        }
+
+        h1, .display-font {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        .case-container {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            position: relative;
+            background: rgba(15, 23, 42, 0.6); /* Slate 900 with opacity */
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.1);
+            border-radius: 1.5rem;
+            box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.8), 0 20px 50px rgba(0, 0, 0, 0.5);
+        }
+
+        .case-items-wrapper {
+            display: flex;
+            flex-direction: column; /* Vertical alignment */
+            align-items: center;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            will-change: transform;
+        }
+
+        .case-item {
+            flex: 0 0 140px; /* Fixed height for calculations */
+            width: 90%;
+            margin: 10px 0; /* Vertical spacing */
+            display: flex;
+            flex-direction: row; /* Horizontal content inside vertical list */
+            align-items: center;
+            border-radius: 1rem;
+            background: linear-gradient(145deg, rgba(30, 41, 59, 0.8), rgba(15, 23, 42, 0.9));
+            border-left: 4px solid transparent;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .case-item::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent);
+            transform: translateX(-100%);
+        }
+
+        .rarity-common { border-left-color: #64748b; }
+        .rarity-uncommon { border-left-color: #06b6d4; box-shadow: -5px 0 20px rgba(6, 182, 212, 0.2); }
+        .rarity-rare { border-left-color: #a855f7; box-shadow: -5px 0 25px rgba(168, 85, 247, 0.3); }
+        .rarity-epic { border-left-color: #ec4899; box-shadow: -5px 0 30px rgba(236, 72, 153, 0.4); }
+        .rarity-legendary { border-left-color: #eab308; box-shadow: -5px 0 35px rgba(234, 179, 8, 0.5); }
+
+        /* Winner States */
+        .rarity-uncommon.winner { border-color: #06b6d4; background: rgba(6, 182, 212, 0.15); box-shadow: 0 0 30px rgba(6, 182, 212, 0.5); }
+        .rarity-rare.winner { border-color: #a855f7; background: rgba(168, 85, 247, 0.15); box-shadow: 0 0 40px rgba(168, 85, 247, 0.6); }
+        .rarity-epic.winner { border-color: #ec4899; background: rgba(236, 72, 153, 0.15); box-shadow: 0 0 50px rgba(236, 72, 153, 0.7); }
+        .rarity-legendary.winner { border-color: #eab308; background: rgba(234, 179, 8, 0.2); box-shadow: 0 0 60px rgba(234, 179, 8, 0.8); }
+
+        .target-line {
+            position: absolute;
+            top: 50%;
+            left: -5%;
+            transform: translateY(-50%);
+            width: 110%;
+            height: 3px;
+            background: linear-gradient(90deg, 
+                rgba(34, 211, 238, 0) 0%, 
+                rgba(34, 211, 238, 0.8) 20%, 
+                rgba(34, 211, 238, 1) 50%, 
+                rgba(34, 211, 238, 0.8) 80%, 
+                rgba(34, 211, 238, 0) 100%);
+            z-index: 30;
+            box-shadow: 0 0 20px rgba(34, 211, 238, 1), 0 0 8px rgba(255, 255, 255, 0.8);
+        }
+
+        .winner-animation {
+            animation: pulse-winner 2s infinite;
+        }
+
+        .btn-cyber {
+            background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(59, 130, 246, 0.2));
+            border: 1px solid rgba(6, 182, 212, 0.5);
+            color: #22d3ee;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.3);
+        }
+        
+        .btn-cyber:hover {
+            background: linear-gradient(135deg, rgba(6, 182, 212, 0.4), rgba(59, 130, 246, 0.4));
+            border-color: #22d3ee;
+            box-shadow: 0 0 30px rgba(6, 182, 212, 0.6);
+            transform: translateY(-2px);
+            color: #fff;
+        }
+
+        .btn-cyber:disabled {
+            background: rgba(30, 41, 59, 0.5);
+            border-color: #475569;
+            color: #64748b;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+
+        .btn-cyber.is-opening {
+            border-color: #a855f7;
+            color: #d8b4fe;
+            box-shadow: 0 0 20px rgba(168, 85, 247, 0.5);
+            animation: pulse-neon 1.5s infinite;
+        }
+
+        @keyframes pulse-neon {
+            0%, 100% { box-shadow: 0 0 15px rgba(168, 85, 247, 0.4); }
+            50% { box-shadow: 0 0 35px rgba(168, 85, 247, 0.8); }
+        }
+
+        @keyframes pulse-winner {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.03); filter: brightness(1.2); }
+            100% { transform: scale(1); }
+        }
+        
+        #result-modal { backdrop-filter: blur(16px); }
+        
+        .modal-view { transition: opacity 0.3s ease; }
+
+        /* Dark map overrides via filters for cyberpunk vibe */
+        #delivery-map {
+            z-index: 10;
+            filter: invert(90%) hue-rotate(180deg) brightness(85%) contrast(110%);
+        }
+
+        .z-40 { z-index: 40; }
+        
+        /* Modal specific item layout to match vertical cards but bigger */
+        .modal-item-wrapper .case-item {
+            flex-direction: column;
+            width: 100%;
+            height: 280px;
+            margin: 0;
+            padding: 20px;
+        }
+        .modal-item-wrapper .case-item .img-container {
+            width: 100%;
+            height: 60%;
+        }
+        .modal-item-wrapper .case-item .info-container {
+            width: 100%;
+            height: 40%;
+            align-items: center;
+            text-align: center;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex items-center justify-center relative">
+
+    <div class="w-full h-full max-w-7xl mx-auto flex flex-col lg:flex-row items-center justify-center p-6 gap-8 lg:gap-16 relative z-10">
+        
+        <!-- Left Side: Branding and Actions -->
+        <div class="flex flex-col items-center justify-center w-full lg:w-5/12 z-10 order-2 lg:order-1 space-y-8">
+            <div class="text-center w-full flex flex-col items-center">
+                <!-- White Apple Logo for Dark Theme -->
+                <img src="https://upload.wikimedia.org/wikipedia/commons/3/31/Apple_logo_white.svg" 
+                     alt="Apple Drop" 
+                     class="h-20 lg:h-28 object-contain mb-6 drop-shadow-[0_0_15px_rgba(255,255,255,0.3)] transition-transform duration-500 hover:scale-105"
+                     onerror="this.src='https://placehold.co/200x200/020617/ffffff?text=';">
+                
+                <h1 class="text-5xl lg:text-7xl font-black display-font bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-600 mb-2 drop-shadow-lg tracking-tighter">
+                    NEON DROP
+                </h1>
+                <p class="text-slate-400 text-sm tracking-[0.2em] uppercase font-semibold">Decentralized Hardware Protocol</p>
+            </div>
+
+            <div class="w-full max-w-sm">
+                <button id="open-btn" class="btn-cyber display-font text-xl lg:text-2xl font-bold py-5 px-10 rounded-2xl w-full tracking-widest uppercase focus:outline-none">
+                    INITIATE DROP
+                </button>
+            </div>
+        </div>
+
+        <!-- Right Side: Vertical Case Simulator -->
+        <div class="w-full lg:w-6/12 h-[50vh] lg:h-[75vh] max-h-[800px] relative order-1 lg:order-2 flex justify-center">
+            
+            <div class="case-container w-full max-w-md">
+                
+                <!-- The static horizontal targeting line -->
+                <div class="target-line"></div>
+                
+                <!-- The moving vertical list -->
+                <div class="case-items-wrapper" id="case-items">
+                    <!-- Items injected by JS -->
+                </div>
+
+                <!-- Dark gradient fades at top and bottom for smooth appearance/disappearance -->
+                <div class="absolute top-0 left-0 w-full h-24 bg-gradient-to-b from-[#0f172a] to-transparent pointer-events-none z-20"></div>
+                <div class="absolute bottom-0 left-0 w-full h-24 bg-gradient-to-t from-[#0f172a] to-transparent pointer-events-none z-20"></div>
+            </div>
+
+        </div>
+        
+    </div>
+
+    <div id="result-modal" class="fixed inset-0 bg-[#020617]/90 hidden items-center justify-center z-50 opacity-0 transition-opacity duration-500">
+        
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl p-8 max-w-md w-full mx-4 transform scale-90 transition-transform duration-500 shadow-[0_0_50px_rgba(0,0,0,0.8)] overflow-hidden relative" id="modal-content">
+            
+            <!-- Abstract background glow in modal -->
+            <div class="absolute -top-24 -right-24 w-48 h-48 bg-purple-600/30 rounded-full blur-[50px] pointer-events-none"></div>
+            <div class="absolute -bottom-24 -left-24 w-48 h-48 bg-cyan-600/30 rounded-full blur-[50px] pointer-events-none"></div>
+
+            <!-- View 1: Device Result -->
+            <div id="view-result" class="text-center modal-view relative z-10">
+                <h2 class="text-2xl display-font font-bold text-white mb-6 tracking-wide" id="result-title">ASSET SECURED</h2>
+                
+                <div class="flex justify-center my-6 h-[300px]">
+                    <div id="result-item" class="modal-item-wrapper w-full h-full flex justify-center items-center">
+                         <!-- Injected result -->
+                    </div>
+                </div>
+                
+                <button id="claim-btn" class="mt-4 bg-white text-black hover:bg-cyan-400 hover:text-white display-font font-bold py-4 px-8 rounded-xl transition-all shadow-lg hover:shadow-[0_0_20px_rgba(34,211,238,0.6)] w-full text-lg tracking-wider">
+                    CLAIM ASSET
+                </button>
+            </div>
+
+            <!-- View 2: Location Map -->
+            <div id="view-map" class="text-center modal-view hidden relative z-10">
+                <h2 class="text-2xl display-font font-bold text-white mb-2">TARGET COORDINATES</h2>
+                <p class="text-cyan-400 mb-6 text-xs uppercase tracking-widest font-semibold">Establish Delivery Uplink</p>
+                
+                <div class="p-1 bg-slate-800 rounded-2xl mb-6 shadow-inner border border-slate-700">
+                    <div id="delivery-map" class="w-full h-64 rounded-xl overflow-hidden bg-slate-950"></div>
+                </div>
+                
+                <button id="confirm-location-btn" disabled class="btn-cyber font-bold py-4 px-8 rounded-xl w-full text-lg tracking-wider disabled:opacity-50">
+                    CONFIRM UPLINK
+                </button>
+            </div>
+
+            <!-- View 3: Success & Countdown -->
+            <div id="view-success" class="text-center modal-view hidden relative z-10">
+                <div class="text-6xl mb-6 drop-shadow-[0_0_15px_rgba(255,255,255,0.5)]">📦</div>
+                <h2 class="text-3xl display-font font-bold text-white mb-2">UPLINK SUCCESS</h2>
+                <p class="text-slate-400 mb-8 text-sm">Asset is currently being processed for dispatch to your coordinates.</p>
+                
+                <div class="bg-slate-950/50 p-6 rounded-2xl mb-8 border border-slate-800 backdrop-blur-md relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-cyan-400 to-transparent"></div>
+                    <p class="text-[10px] text-cyan-500 font-bold uppercase tracking-[0.3em] mb-3">T-Minus to Dispatch</p>
+                    <div id="countdown-timer" class="text-5xl display-font font-black text-white tracking-widest text-shadow-[0_0_10px_rgba(255,255,255,0.3)]">24:00:00</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // Item data with updated bright colors for dark mode
+        const items = [
+            { name: 'iPhone 16 Teal', image: 'https://ya-ua.fra1.digitaloceanspaces.com/uploads/previews/iphone-16-128gb-teal-myed3-ua1.png', rarity: 'common', color: 'text-slate-300', chance: 40 },
+            { name: 'iPhone 16 Plus White', image: 'https://ya-ua.fra1.digitaloceanspaces.com/uploads/previews/iphone-16-plus-256gb-white-e-sim1.webp', rarity: 'common', color: 'text-slate-300', chance: 30 },
+            { name: 'iPhone 16 Pro Max Desert', image: 'https://ya-ua.fra1.digitaloceanspaces.com/uploads/previews/iphone-16-pro-max-512gb-desert-titanium-ua1.png', rarity: 'uncommon', color: 'text-cyan-400', chance: 15 },
+            { name: 'iPhone 17 Pro Max Silver', image: 'https://ya-ua.fra1.digitaloceanspaces.com/uploads/previews/iphone-17-pro-max-256-gb-silver4.webp', rarity: 'rare', color: 'text-purple-400', chance: 10 },
+            { name: 'iPhone Air Space Black', image: 'https://ya-ua.fra1.digitaloceanspaces.com/uploads/previews/iphone-17-air-256gb-space-black-now1.webp', rarity: 'epic', color: 'text-pink-400', chance: 4 },
+            { name: 'iPhone 17 Pro Max Orange', image: 'https://ya-ua.fra1.digitaloceanspaces.com/uploads/previews/iphone-17-pro-max-512-gb-cosmic-orange-mfyt41.webp', rarity: 'legendary', color: 'text-yellow-400', chance: 1 }
+        ];
+
+        // Layout Constants for Vertical Scrolling
+        const itemCardHeight = 140; 
+        const itemMargin = 10; // Top margin + Bottom margin (10px each)
+        const totalItemHeight = itemCardHeight + (itemMargin * 2); // 160px total physical vertical space per item
+        const numItemsToGenerate = 100;
+        
+        // DOM Elements
+        const caseContainer = document.querySelector('.case-container');
+        const caseItemsContainer = document.getElementById('case-items');
+        const openBtn = document.getElementById('open-btn');
+        
+        const resultModal = document.getElementById('result-modal');
+        const modalContent = document.getElementById('modal-content');
+        const viewResult = document.getElementById('view-result');
+        const viewMap = document.getElementById('view-map');
+        const viewSuccess = document.getElementById('view-success');
+        
+        const claimBtn = document.getElementById('claim-btn');
+        const confirmLocationBtn = document.getElementById('confirm-location-btn');
+        const resultItemContainer = document.getElementById('result-item');
+        
+        let isOpening = false;
+        let map = null;
+        let mapMarker = null;
+        let countdownInterval = null;
+
+        function getRandomItem() {
+            const rand = Math.random() * 100;
+            let cumulativeChance = 0;
+            for (const item of items) {
+                cumulativeChance += item.chance;
+                if (rand <= cumulativeChance) return item;
+            }
+            return items[0];
+        }
+
+        function createItemElement(item, isModal = false) {
+            const div = document.createElement('div');
+            // Base classes for the card
+            div.className = `case-item rarity-${item.rarity} ${isModal ? 'winner-animation' : ''}`;
+            
+            // "Inventory Slot" layout: Image on left, text on right
+            div.innerHTML = `
+                <div class="img-container w-2/5 h-full flex justify-center items-center p-3 relative z-10">
+                    <img src="${item.image}" alt="${item.name}" class="max-h-full max-w-full object-contain drop-shadow-[0_10px_15px_rgba(0,0,0,0.8)] transition-transform duration-500 hover:scale-110">
+                </div>
+                <div class="info-container w-3/5 h-full flex flex-col justify-center items-start pl-2 pr-4 relative z-10 border-l border-slate-700/50">
+                    <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">${item.rarity}</div>
+                    <div class="font-bold text-base leading-tight ${item.color}">${item.name}</div>
+                    ${item.rarity === 'legendary' ? '<div class="absolute top-2 right-4 text-xl animate-pulse drop-shadow-lg">✨</div>' : ''}
+                </div>
+            `;
+            return div;
+        }
+
+        function setupCase() {
+            caseItemsContainer.innerHTML = '';
+            caseItemsContainer.style.transition = 'none';
+            // Reset position to top
+            caseItemsContainer.style.transform = 'translateY(0px)';
+
+            for (let i = 0; i < numItemsToGenerate; i++) {
+                caseItemsContainer.appendChild(createItemElement(getRandomItem()));
+            }
+        }
+
+        function openCase() {
+            if (isOpening) return;
+            isOpening = true;
+            
+            openBtn.disabled = true;
+            openBtn.classList.add('is-opening');
+            openBtn.innerHTML = '<span class="flex items-center justify-center gap-3"><svg class="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> ACCESSING...</span>';
+
+            setupCase(); 
+
+            // Pick a winning index deep in the list for a long spin
+            const winningIndex = Math.floor(Math.random() * (90 - 70 + 1)) + 70;
+            const actualWinner = items.find(item => item.rarity === 'legendary');
+            
+            // Swap visual item with guaranteed winner
+            const winningNode = caseItemsContainer.children[winningIndex];
+            const newWinningNode = createItemElement(actualWinner);
+            caseItemsContainer.replaceChild(newWinningNode, winningNode);
+
+            // Calculation for Vertical Centering
+            const containerHeight = caseContainer.offsetHeight;
+            const centerOfContainer = containerHeight / 2;
+            
+            // Cinematic stop (slightly off true center for suspense)
+            const randomOffset = (Math.random() > 0.5 ? 1 : -1) * (Math.random() * 20 + 10);
+            
+            // Distance = (Top of target item) + (Half target item height) - (Half container height)
+            const topOfTargetItem = winningIndex * totalItemHeight;
+            const centerOfTargetItem = topOfTargetItem + (totalItemHeight / 2);
+            
+            // We shift the container UP (negative Y), so distance must be positive
+            const distanceToMove = centerOfTargetItem - centerOfContainer + randomOffset;
+
+            // Trigger animation
+            // Ease-out cubic bezier for smooth, slow stop
+            caseItemsContainer.style.transition = 'transform 8s cubic-bezier(0.1, 0.9, 0.2, 1)';
+            
+            setTimeout(() => {
+                caseItemsContainer.style.transform = `translateY(-${distanceToMove}px)`;
+            }, 50);
+
+            // Handle end of animation
+            setTimeout(() => {
+                showResult(actualWinner, caseItemsContainer.children[winningIndex]);
+            }, 8050);
+        }
+
+        function showResult(winner, winningElement) {
+            winningElement.classList.add('winner', 'z-40', 'scale-105');
+
+            setTimeout(() => {
+                resultItemContainer.innerHTML = '';
+                
+                const modalItem = createItemElement(winner, true);
+                modalItem.classList.add('winner', `rarity-${winner.rarity}`, 'shadow-2xl');
+                resultItemContainer.appendChild(modalItem);
+                
+                // Show modal
+                resultModal.classList.remove('hidden');
+                resultModal.classList.add('flex');
+                
+                // Reflow
+                void resultModal.offsetWidth;
+                
+                resultModal.classList.remove('opacity-0');
+                modalContent.classList.remove('scale-90');
+                modalContent.classList.add('scale-100');
+
+                viewResult.classList.remove('hidden');
+                viewMap.classList.add('hidden');
+                viewSuccess.classList.add('hidden');
+
+                isOpening = false;
+                openBtn.disabled = false;
+                openBtn.classList.remove('is-opening');
+                openBtn.textContent = 'INITIATE DROP';
+            }, 1200); 
+        }
+
+        function switchView(hideView, showViewId) {
+            hideView.classList.add('hidden');
+            const showElement = document.getElementById(showViewId);
+            showElement.classList.remove('hidden');
+            
+            if (showViewId === 'view-map') {
+                initMap();
+            } else if (showViewId === 'view-success') {
+                triggerConfetti();
+                startCountdown();
+            }
+        }
+
+        function initMap() {
+            setTimeout(() => {
+                if (!map) {
+                    map = L.map('delivery-map').setView([40.7128, -74.0060], 13); // NYC default
+                    
+                    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                        attribution: '&copy; OpenStreetMap'
+                    }).addTo(map);
+
+                    map.on('click', function(e) {
+                        if (mapMarker) {
+                            mapMarker.setLatLng(e.latlng);
+                        } else {
+                            // Custom dark mode pin approximation
+                            mapMarker = L.marker(e.latlng).addTo(map);
+                        }
+                        confirmLocationBtn.disabled = false;
+                    });
+                } else {
+                    map.invalidateSize();
+                }
+            }, 100);
+        }
+
+        function triggerConfetti() {
+            const duration = 3500;
+            const end = Date.now() + duration;
+
+            (function frame() {
+                // Cyberpunk colors
+                confetti({
+                    particleCount: 5,
+                    angle: 60,
+                    spread: 55,
+                    origin: { x: 0 },
+                    colors: ['#22d3ee', '#a855f7', '#ec4899', '#f8fafc'] 
+                });
+                confetti({
+                    particleCount: 5,
+                    angle: 120,
+                    spread: 55,
+                    origin: { x: 1 },
+                    colors: ['#22d3ee', '#a855f7', '#ec4899', '#f8fafc']
+                });
+
+                if (Date.now() < end) {
+                    requestAnimationFrame(frame);
+                }
+            }());
+        }
+
+        function startCountdown() {
+            let timeLeft = 24 * 60 * 60; 
+            const timerEl = document.getElementById('countdown-timer');
+            
+            if (countdownInterval) clearInterval(countdownInterval);
+            
+            const updateTimer = () => {
+                const h = Math.floor(timeLeft / 3600).toString().padStart(2, '0');
+                const m = Math.floor((timeLeft % 3600) / 60).toString().padStart(2, '0');
+                const s = (timeLeft % 60).toString().padStart(2, '0');
+                
+                timerEl.textContent = `${h}:${m}:${s}`;
+                
+                if (timeLeft > 0) timeLeft--;
+                else clearInterval(countdownInterval);
+            };
+            
+            updateTimer();
+            countdownInterval = setInterval(updateTimer, 1000);
+        }
+
+        openBtn.addEventListener('click', openCase);
+        claimBtn.addEventListener('click', () => switchView(viewResult, 'view-map'));
+        confirmLocationBtn.addEventListener('click', () => switchView(viewMap, 'view-success'));
+        
+        // Initial setup for the vertical list
+        setupCase();
+    </script>
+</body>
+</html>
